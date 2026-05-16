@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>FINAL_CODE_DEBT_DSA.cpp</title>
+<style>
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: #0a1628;
+  }
+  #btn-wrap {
+    display: flex;
+    justify-content: center;
+    padding: 40px 0 30px;
+  }
+  button {
+    padding: 12px 36px;
+    font-size: 15px;
+    font-family: monospace;
+    background-color: #0a1628;
+    color: #e0eaff;
+    border: 2px solid #e0eaff;
+    cursor: pointer;
+  }
+  button:hover {
+    background-color: #e0eaff;
+    color: #0a1628;
+  }
+  #code-box {
+    display: none;
+    margin: 0;
+    padding: 24px 32px 48px;
+    white-space: pre;
+    font-family: monospace;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #e0eaff;
+    overflow-x: auto;
+  }
+</style>
+</head>
+<body>
+
+<div id="btn-wrap">
+  <button onclick="toggle()">View C++ Code</button>
+</div>
+
+<pre id="code-box">#include &lt;iostream&gt;
+#include &lt;string&gt;
+#include &lt;ctime&gt;
+using namespace std;
+
+string hashPassword(string password, string salt) {
+
+    string result = password + salt;
+    for (int round = 0; round &lt; 1000; round++) {
+        string temp = &quot;&quot;;
+        for (int i = 0; i &lt; (int)result.length(); i++) {
+
+            char c = (char)((result[i] ^ (round % 256) ^ (i % 256)) &amp; 0xFF);
+
+            if (c &lt; 32 || c &gt; 126) c = (char)(((unsigned char)c % 95) + 32);
+            temp += c;
+        }
+        for (int i = 0; i &lt; (int)result.length(); i++) {
+            temp[i % temp.length()] ^= result[i];
+            if (temp[i % temp.length()] &lt; 32 || temp[i % temp.length()] &gt; 126)
+                temp[i % temp.length()] = (char)(((unsigned char)temp[i % temp.length()] % 95) + 32);
+        }
+        result = temp;
+    }
+    if ((int)result.length() &gt; 32) result = result.substr(0, 32);
+    return result;
+}
+
+string hashPass(string password, string username) {
+    return hashPassword(password, username + &quot;DebtEase_Salt_2026&quot;);
+}
+
+struct Item {
+    string name;
+    int    quantity;
+    double price;
+};
+
+struct BorrowSession {
+    string  date;
+    string  dueDate;
+    Item*   items;
+    int     itemCount;
+    int     itemCap;
+    double  total;
+    double  paid;
+};
+
+struct Borrower {
+    string         userID;
+    string         username;
+    string         passHash;
+    string         fullName;
+    string         contact;
+    int            lenderIndex;
+    BorrowSession* sessions;
+    int            sessionCount;
+    int            sessionCap;
+};
+
+struct Lender {
+    string username;
+    string passHash;            
+    string fullName;
+    string storeName;
+    string contact;
+};
+
+Lender*   lenders      = new Lender[2];
+int       lenderCount  = 0;
+int       lenderCap    = 2;
+
+Borrower* borrowers     = new Borrower[2];
+int       borrowerCount = 0;
+int       borrowerCap   = 2;
+
+void growLenders() {
+    lenderCap *= 2;
+    Lender* tmp = new Lender[lenderCap];
+    for (int i = 0; i &lt; lenderCount; i++) tmp[i] = lenders[i];
+    delete[] lenders;
+    lenders = tmp;
+}
+
+void growBorrowers() {
+    borrowerCap *= 2;
+    Borrower* tmp = new Borrower[borrowerCap];
+    for (int i = 0; i &lt; borrowerCount; i++) tmp[i] = borrowers[i];
+    delete[] borrowers;
+    borrowers = tmp;
+}
+
+void initSession(BorrowSession&amp; s) {
+    s.itemCap   = 4;
+    s.itemCount = 0;
+    s.total     = 0;
+    s.paid      = 0;
+    s.items     = new Item[s.itemCap];
+}
+
+void addItemToSession(BorrowSession&amp; s, Item item) {
+    if (s.itemCount == s.itemCap) {
+        s.itemCap *= 2;
+        Item* tmp = new Item[s.itemCap];
+        for (int i = 0; i &lt; s.itemCount; i++) tmp[i] = s.items[i];
+        delete[] s.items;
+        s.items = tmp;
+    }
+    s.items[s.itemCount++] = item;
+    s.total += item.quantity * item.price;
+}
+
+void addSessionToBorrower(Borrower&amp; b, BorrowSession s) {
+    if (b.sessionCount == b.sessionCap) {
+        b.sessionCap *= 2;
+        BorrowSession* tmp = new BorrowSession[b.sessionCap];
+        for (int i = 0; i &lt; b.sessionCount; i++) tmp[i] = b.sessions[i];
+        delete[] b.sessions;
+        b.sessions = tmp;
+    }
+    b.sessions[b.sessionCount++] = s;
+}
+
+void initBorrower(Borrower&amp; b) {
+    b.sessionCap   = 4;
+    b.sessionCount = 0;
+    b.sessions     = new BorrowSession[b.sessionCap];
+}
+
+void pressEnter() {
+    cout &lt;&lt; &quot;\n  Press Enter to continue...&quot;;
+    cin.ignore();
+    cin.get();
+}
+
+string getDate() {
+    time_t now = time(0);
+    tm* t = localtime(&amp;now);
+    string d = to_string(t-&gt;tm_mday);
+    string m = to_string(1 + t-&gt;tm_mon);
+    string y = to_string(1900 + t-&gt;tm_year);
+    if (d.length() == 1) d = &quot;0&quot; + d;
+    if (m.length() == 1) m = &quot;0&quot; + m;
+    return y + &quot;-&quot; + m + &quot;-&quot; + d;
+}
+
+string pad(string s, int w) {
+    while ((int)s.length() &lt; w) s += &quot; &quot;;
+    if ((int)s.length() &gt; w)   s = s.substr(0, w);
+    return s;
+}
+
+string dbl(double v) {
+    if (v &lt; 0) v = 0;
+    long whole = (long)v;
+    int  cents = (int)((v - whole) * 100.0 + 0.5);
+    if (cents &gt;= 100) { whole++; cents = 0; }
+    string c = to_string(cents);
+    if (c.length() == 1) c = &quot;0&quot; + c;
+    return to_string(whole) + &quot;.&quot; + c;
+}
+
+string formatID(int n) {
+    string s = to_string(n);
+    while ((int)s.length() &lt; 5) s = &quot;0&quot; + s;
+    return s;
+}
+
+double getBorrowerBalance(int bIdx) {
+    double total = 0, paid = 0;
+    for (int s = 0; s &lt; borrowers[bIdx].sessionCount; s++) {
+        total += borrowers[bIdx].sessions[s].total;
+        paid  += borrowers[bIdx].sessions[s].paid;
+    }
+    return total - paid;
+}
+
+string getNearestDue(int bIdx) {
+    string nearest = &quot;&quot;;
+    for (int s = 0; s &lt; borrowers[bIdx].sessionCount; s++) {
+        string d = borrowers[bIdx].sessions[s].dueDate;
+        if (nearest == &quot;&quot; || d &lt; nearest) nearest = d;
+    }
+    return nearest == &quot;&quot; ? &quot;N/A&quot; : nearest;
+}
+
+bool usernameExists(string uname) {
+    for (int i = 0; i &lt; lenderCount; i++)
+        if (lenders[i].username == uname) return true;
+    for (int i = 0; i &lt; borrowerCount; i++)
+        if (borrowers[i].username == uname) return true;
+    return false;
+}
+
+bool userIDExists(string uid) {
+    for (int i = 0; i &lt; borrowerCount; i++)
+        if (borrowers[i].userID == uid) return true;
+    return false;
+}
+
+string inputStr(string prompt) {
+    string val = &quot;&quot;;
+    while (val == &quot;&quot;) {
+        cout &lt;&lt; prompt;
+        getline(cin, val);
+        if (val == &quot;&quot;) cout &lt;&lt; &quot;  [!] Cannot be empty. Try again.\n&quot;;
+    }
+    return val;
+}
+
+int inputInt(string prompt) {
+    string line = &quot;&quot;;
+    while (true) {
+        cout &lt;&lt; prompt;
+        getline(cin, line);
+        if (line == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!! Try again.\n&quot;; continue; }
+        bool isNum = true;
+        bool hasSign = (line[0] == &#x27;-&#x27;);
+        int start = hasSign ? 1 : 0;
+        if (start &gt;= (int)line.length()) isNum = false;
+        for (int i = start; i &lt; (int)line.length() &amp;&amp; isNum; i++)
+            if (line[i] &lt; &#x27;0&#x27; || line[i] &gt; &#x27;9&#x27;) isNum = false;
+        if (!isNum) { cout &lt;&lt; &quot;  INVALID INPUT!!! Try again.\n&quot;; continue; }
+        return stoi(line);
+    }
+}
+
+double inputDbl(string prompt) {
+    string line = &quot;&quot;;
+    while (true) {
+        cout &lt;&lt; prompt;
+        getline(cin, line);
+        if (line == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!! Try again.\n&quot;; continue; }
+        bool ok = true; bool dotSeen = false;
+        for (int i = 0; i &lt; (int)line.length() &amp;&amp; ok; i++) {
+            if (line[i] == &#x27;.&#x27; &amp;&amp; !dotSeen) { dotSeen = true; continue; }
+            if (line[i] &lt; &#x27;0&#x27; || line[i] &gt; &#x27;9&#x27;) ok = false;
+        }
+        if (!ok) { cout &lt;&lt; &quot;  INVALID INPUT!!! Try again.\n&quot;; continue; }
+        return stod(line);
+    }
+}
+
+void printLine(int w) {
+    cout &lt;&lt; &quot;  +&quot;;
+    for (int i = 0; i &lt; w; i++) cout &lt;&lt; &quot;-&quot;;
+    cout &lt;&lt; &quot;+\n&quot;;
+}
+
+void printHeader(string title, int w) {
+    printLine(w);
+    int space = (w - (int)title.length()) / 2;
+    if (space &lt; 0) space = 0;
+    cout &lt;&lt; &quot;  |&quot;;
+    for (int i = 0; i &lt; space; i++) cout &lt;&lt; &quot; &quot;;
+    cout &lt;&lt; title;
+    int rest = w - space - (int)title.length();
+    for (int i = 0; i &lt; rest; i++) cout &lt;&lt; &quot; &quot;;
+    cout &lt;&lt; &quot;|\n&quot;;
+    printLine(w);
+}
+
+void printRow(string left, int w) {
+    cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(left, w - 2) &lt;&lt; &quot; |\n&quot;;
+}
+
+void displayBorrowerDetails(int bIdx) {
+    Borrower&amp; b = borrowers[bIdx];
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;BORROWER DETAILS&quot;, 64);
+    printRow(&quot;User ID  : &quot; + b.userID, 64);
+    printRow(&quot;Name     : &quot; + b.fullName, 64);
+    printRow(&quot;Username : &quot; + b.username, 64);
+    printRow(&quot;Contact  : &quot; + b.contact, 64);
+    printLine(64);
+
+    if (b.sessionCount == 0) {
+        printRow(&quot;No borrow sessions yet.&quot;, 64);
+        printLine(64);
+        return;
+    }
+
+    double grandTotal = 0, grandPaid = 0;
+
+    for (int s = 0; s &lt; b.sessionCount; s++) {
+        BorrowSession&amp; ses = b.sessions[s];
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;BORROW SESSION #&quot; + to_string(s + 1), 64);
+        printRow(&quot;Date Borrowed : &quot; + ses.date, 64);
+        printRow(&quot;Due Date      : &quot; + ses.dueDate, 64);
+        printLine(64);
+
+        cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;  ITEM NAME&quot;, 24)
+             &lt;&lt; pad(&quot;QTY&quot;, 6)
+             &lt;&lt; pad(&quot;PRICE&quot;, 14)
+             &lt;&lt; pad(&quot;SUBTOTAL&quot;, 16) &lt;&lt; &quot; |\n&quot;;
+        printLine(64);
+
+        for (int i = 0; i &lt; ses.itemCount; i++) {
+            double sub = ses.items[i].quantity * ses.items[i].price;
+            cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;  &quot; + ses.items[i].name, 24)
+                 &lt;&lt; pad(to_string(ses.items[i].quantity), 6)
+                 &lt;&lt; pad(&quot;P&quot; + dbl(ses.items[i].price), 14)
+                 &lt;&lt; pad(&quot;P&quot; + dbl(sub), 16) &lt;&lt; &quot; |\n&quot;;
+        }
+        printLine(64);
+
+        double bal = ses.total - ses.paid;
+        printRow(&quot;Session Total  : P&quot; + dbl(ses.total), 64);
+        printRow(&quot;Amount Paid    : P&quot; + dbl(ses.paid), 64);
+        printRow(&quot;Remaining Bal  : P&quot; + dbl(bal), 64);
+        printLine(64);
+
+        grandTotal += ses.total;
+        grandPaid  += ses.paid;
+    }
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;GRAND SUMMARY&quot;, 64);
+    printRow(&quot;Total Borrowed : P&quot; + dbl(grandTotal), 64);
+    printRow(&quot;Total Paid     : P&quot; + dbl(grandPaid),  64);
+    printRow(&quot;BALANCE OWED   : P&quot; + dbl(grandTotal - grandPaid), 64);
+    printLine(64);
+}
+
+void recalcSession(BorrowSession&amp; ses) {
+    ses.total = 0;
+    for (int i = 0; i &lt; ses.itemCount; i++)
+        ses.total += ses.items[i].quantity * ses.items[i].price;
+}
+
+void deleteItemFromSession(BorrowSession&amp; ses) {
+    if (ses.itemCount == 0) {
+        cout &lt;&lt; &quot;  No items to delete.\n&quot;;
+        pressEnter();
+        return;
+    }
+
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;DELETE ITEM&quot;, 64);
+        cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;#&quot;, 4) &lt;&lt; pad(&quot;ITEM NAME&quot;, 24)
+             &lt;&lt; pad(&quot;QTY&quot;, 6) &lt;&lt; pad(&quot;PRICE&quot;, 14) &lt;&lt; pad(&quot;SUBTOTAL&quot;, 12) &lt;&lt; &quot; |\n&quot;;
+        printLine(64);
+
+        for (int i = 0; i &lt; ses.itemCount; i++) {
+            double sub = ses.items[i].quantity * ses.items[i].price;
+            cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;[&quot; + to_string(i + 1) + &quot;]&quot;, 4)
+                 &lt;&lt; pad(ses.items[i].name, 24)
+                 &lt;&lt; pad(to_string(ses.items[i].quantity), 6)
+                 &lt;&lt; pad(&quot;P&quot; + dbl(ses.items[i].price), 14)
+                 &lt;&lt; pad(&quot;P&quot; + dbl(sub), 12) &lt;&lt; &quot; |\n&quot;;
+        }
+        printLine(64);
+        cout &lt;&lt; &quot;  [0] Back\n&quot;;
+
+        int choice = inputInt(&quot;  Select item number to DELETE: &quot;);
+        if (choice == 0) { back = true; break; }
+        if (choice &lt; 1 || choice &gt; ses.itemCount) {
+            cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue;
+        }
+
+        string delName = ses.items[choice - 1].name;
+
+        for (int i = choice - 1; i &lt; ses.itemCount - 1; i++)
+            ses.items[i] = ses.items[i + 1];
+        ses.itemCount--;
+        recalcSession(ses);
+        cout &lt;&lt; &quot;  Item &#x27;&quot; &lt;&lt; delName &lt;&lt; &quot;&#x27; deleted.\n&quot;;
+        cout &lt;&lt; &quot;  New Session Total: P&quot; &lt;&lt; dbl(ses.total) &lt;&lt; &quot;\n&quot;;
+        back = true;
+    }
+}
+
+void addBorrowSession(int bIdx) {
+    BorrowSession ses;
+    initSession(ses);
+    ses.date = getDate();
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;ADD BORROW SESSION&quot;, 52);
+    printRow(&quot;Print [0] to cancel&quot;, 52);
+    printLine(52);
+    cout &lt;&lt; &quot;  Date Borrowed : &quot; &lt;&lt; ses.date &lt;&lt; &quot;\n&quot;;
+
+    while (true) {
+        cout &lt;&lt; &quot;  Due Date (YYYY-MM-DD): &quot;;
+        string dd; getline(cin, dd);
+        if (dd == &quot;0&quot;) {
+            cout &lt;&lt; &quot;  Cancelled.\n&quot;; pressEnter(); return;
+        }
+        if (dd.length() != 10 || dd[4] != &#x27;-&#x27; || dd[7] != &#x27;-&#x27;) {
+            cout &lt;&lt; &quot;  INVALID INPUT!!! Format must be YYYY-MM-DD\n&quot;; continue;
+        }
+        ses.dueDate = dd;
+        break;
+    }
+    
+    bool doneAdding = false;
+    while (!doneAdding) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;ITEM LIST&quot;, 64);
+        if (ses.itemCount == 0) {
+            printRow(&quot;  (no items yet)&quot;, 64);
+        } else {
+            cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;#&quot;, 4) &lt;&lt; pad(&quot;ITEM NAME&quot;, 22)
+                 &lt;&lt; pad(&quot;QTY&quot;, 6) &lt;&lt; pad(&quot;PRICE&quot;, 14) &lt;&lt; pad(&quot;SUBTOTAL&quot;, 14) &lt;&lt; &quot; |\n&quot;;
+            printLine(64);
+            for (int i = 0; i &lt; ses.itemCount; i++) {
+                double sub = ses.items[i].quantity * ses.items[i].price;
+                cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(to_string(i + 1), 4)
+                     &lt;&lt; pad(ses.items[i].name, 22)
+                     &lt;&lt; pad(to_string(ses.items[i].quantity), 6)
+                     &lt;&lt; pad(&quot;P&quot; + dbl(ses.items[i].price), 14)
+                     &lt;&lt; pad(&quot;P&quot; + dbl(sub), 14) &lt;&lt; &quot; |\n&quot;;
+            }
+        }
+        printLine(64);
+        cout &lt;&lt; &quot;  Current Total: P&quot; &lt;&lt; dbl(ses.total) &lt;&lt; &quot;\n&quot;;
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;ITEM OPTIONS&quot;, 40);
+        printRow(&quot;[1] Add Item&quot;, 40);
+        printRow(&quot;[2] Remove Item&quot;, 40);
+        printRow(&quot;[3] Save Session&quot;, 40);
+        printRow(&quot;[0] Cancel session&quot;, 40);
+        printLine(40);
+
+        int opt = inputInt(&quot;  Choice: &quot;);
+        if (opt == 0) { cout &lt;&lt; &quot;  Session discarded.\n&quot;; pressEnter(); return; }
+        else if (opt == 1) {
+            Item item;
+            item.name = inputStr(&quot;  Item Name    : &quot;);
+            item.quantity = inputInt(&quot;  Quantity      : &quot;);
+            if (item.quantity &lt;= 0) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+            item.price = inputDbl(&quot;  Price (P)     : &quot;);
+            if (item.price &lt;= 0) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+            double sub = item.quantity * item.price;
+            cout &lt;&lt; &quot;  Subtotal: P&quot; &lt;&lt; dbl(sub) &lt;&lt; &quot;\n&quot;;
+            addItemToSession(ses, item);
+        }
+        else if (opt == 2) deleteItemFromSession(ses);
+        else if (opt == 3) {
+            if (ses.itemCount == 0) {
+                cout &lt;&lt; &quot;  Cannot save empty session. Add at least 1 item.\n&quot;; continue;
+            }
+            doneAdding = true;
+        }
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+
+    addSessionToBorrower(borrowers[bIdx], ses);
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;SESSION SAVED&quot;, 52);
+    printRow(&quot;Date    : &quot; + ses.date, 52);
+    printRow(&quot;Due     : &quot; + ses.dueDate, 52);
+    printRow(&quot;Total   : P&quot; + dbl(ses.total), 52);
+    printLine(52);
+    pressEnter();
+}
+
+void addThingsToExisting(int bIdx) {
+    Borrower&amp; b = borrowers[bIdx];
+    if (b.sessionCount == 0) {
+        cout &lt;&lt; &quot;  No sessions found. Use &#x27;Add New Borrow&#x27; instead.\n&quot;;
+        pressEnter(); return;
+    }
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;SELECT SESSION TO ADD ITEMS&quot;, 52);
+    for (int s = 0; s &lt; b.sessionCount; s++) {
+        cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;[&quot; + to_string(s + 1) + &quot;] Due: &quot;
+             + b.sessions[s].dueDate
+             + &quot;  Total: P&quot; + dbl(b.sessions[s].total), 50) &lt;&lt; &quot; |\n&quot;;
+    }
+    printLine(52);
+    cout &lt;&lt; &quot;  [0] Back\n&quot;;
+
+    int choice = inputInt(&quot;  Select session: &quot;);
+    if (choice == 0) return;
+    if (choice &lt; 1 || choice &gt; b.sessionCount) {
+        cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; pressEnter(); return;
+    }
+
+    BorrowSession&amp; ses = b.sessions[choice - 1];
+    bool done = false;
+    while (!done) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;ADD / DELETE ITEMS&quot;, 40);
+        printRow(&quot;[1] Add Item&quot;, 40);
+        printRow(&quot;[2] Delete Item&quot;, 40);
+        printRow(&quot;[0] Back&quot;, 40);
+        printLine(40);
+
+        int opt = inputInt(&quot;  Choice: &quot;);
+        if (opt == 0) done = true;
+        else if (opt == 1) {
+            Item item;
+            item.name = inputStr(&quot;  Item Name  : &quot;);
+            item.quantity = inputInt(&quot;  Quantity   : &quot;);
+            if (item.quantity &lt;= 0) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+            item.price = inputDbl(&quot;  Price (P)  : &quot;);
+            if (item.price &lt;= 0) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+            addItemToSession(ses, item);
+            cout &lt;&lt; &quot;  Item added! New Total: P&quot; &lt;&lt; dbl(ses.total) &lt;&lt; &quot;\n&quot;;
+        }
+        else if (opt == 2) deleteItemFromSession(ses);
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+}
+
+void payBorrowed(int bIdx) {
+    Borrower&amp; b = borrowers[bIdx];
+    if (b.sessionCount == 0) {
+        cout &lt;&lt; &quot;  No sessions found.\n&quot;; pressEnter(); return;
+    }
+
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;PAY BORROWED THINGS&quot;, 68);
+        cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;#&quot;, 4) &lt;&lt; pad(&quot;Due Date&quot;, 14)
+             &lt;&lt; pad(&quot;Total&quot;, 14) &lt;&lt; pad(&quot;Paid&quot;, 14) &lt;&lt; pad(&quot;Balance&quot;, 18) &lt;&lt; &quot; |\n&quot;;
+        printLine(68);
+
+        int active = 0;
+        for (int s = 0; s &lt; b.sessionCount; s++) {
+            double bal = b.sessions[s].total - b.sessions[s].paid;
+            if (bal &gt; 0.001) {
+                active++;
+                cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;[&quot; + to_string(s + 1) + &quot;]&quot;, 4)
+                     &lt;&lt; pad(b.sessions[s].dueDate, 14)
+                     &lt;&lt; pad(&quot;P&quot; + dbl(b.sessions[s].total), 14)
+                     &lt;&lt; pad(&quot;P&quot; + dbl(b.sessions[s].paid), 14)
+                     &lt;&lt; pad(&quot;P&quot; + dbl(bal), 18) &lt;&lt; &quot; |\n&quot;;
+            }
+        }
+        printLine(68);
+
+        if (active == 0) {
+            cout &lt;&lt; &quot;  All sessions are FULLY PAID!\n&quot;;
+            pressEnter(); return;
+        }
+
+        cout &lt;&lt; &quot;  [0] Back\n&quot;;
+        int choice = inputInt(&quot;  Select session to pay: &quot;);
+        if (choice == 0) { back = true; break; }
+        if (choice &lt; 1 || choice &gt; b.sessionCount) {
+            cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue;
+        }
+
+        BorrowSession&amp; ses = b.sessions[choice - 1];
+        double balance = ses.total - ses.paid;
+        if (balance &lt;= 0.001) {
+            cout &lt;&lt; &quot;  This session is already FULLY PAID.\n&quot;; pressEnter(); continue;
+        }
+
+        cout &lt;&lt; &quot;  Remaining Balance: P&quot; &lt;&lt; dbl(balance) &lt;&lt; &quot;\n&quot;;
+        double payment = inputDbl(&quot;  Enter payment amount: P&quot;);
+
+        if (payment &lt;= 0) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+        if (payment &gt; balance) {
+            cout &lt;&lt; &quot;  Amount exceeds balance. Adjusted to P&quot; &lt;&lt; dbl(balance) &lt;&lt; &quot;\n&quot;;
+            payment = balance;
+        }
+
+        ses.paid += payment;
+        double newBal = ses.total - ses.paid;
+
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;PAYMENT RECEIPT&quot;, 54);
+        printRow(&quot;Payment Made   : P&quot; + dbl(payment), 54);
+        printRow(&quot;Total Paid     : P&quot; + dbl(ses.paid), 54);
+        printRow(&quot;Remaining Bal  : P&quot; + dbl(newBal), 54);
+        printLine(54);
+
+        if (newBal &lt;= 0.001) cout &lt;&lt; &quot;  FULLY PAID! Great!\n&quot;;
+        else                  cout &lt;&lt; &quot;  Partial payment recorded.\n&quot;;
+        pressEnter();
+        back = true;
+    }
+}
+
+void mergeSortDue(int* arr, int left, int right) {
+    if (left &gt;= right) return;
+    int mid = (left + right) / 2;
+    mergeSortDue(arr, left, mid);
+    mergeSortDue(arr, mid + 1, right);
+
+    int n1 = mid - left + 1, n2 = right - mid;
+    int* L = new int[n1];
+    int* R = new int[n2];
+    for (int i = 0; i &lt; n1; i++) L[i] = arr[left + i];
+    for (int j = 0; j &lt; n2; j++) R[j] = arr[mid + 1 + j];
+
+    int i = 0, j = 0, k = left;
+    while (i &lt; n1 &amp;&amp; j &lt; n2) {
+        if (getNearestDue(L[i]) &lt;= getNearestDue(R[j])) arr[k++] = L[i++];
+        else                                              arr[k++] = R[j++];
+    }
+    while (i &lt; n1) arr[k++] = L[i++];
+    while (j &lt; n2) arr[k++] = R[j++];
+    delete[] L; delete[] R;
+}
+
+void mergeSortBalance(int* arr, int left, int right) {
+    if (left &gt;= right) return;
+    int mid = (left + right) / 2;
+    mergeSortBalance(arr, left, mid);
+    mergeSortBalance(arr, mid + 1, right);
+
+    int n1 = mid - left + 1, n2 = right - mid;
+    int* L = new int[n1];
+    int* R = new int[n2];
+    for (int i = 0; i &lt; n1; i++) L[i] = arr[left + i];
+    for (int j = 0; j &lt; n2; j++) R[j] = arr[mid + 1 + j];
+
+    int i = 0, j = 0, k = left;
+    while (i &lt; n1 &amp;&amp; j &lt; n2) {
+        if (getBorrowerBalance(L[i]) &gt;= getBorrowerBalance(R[j])) arr[k++] = L[i++];
+        else                                                        arr[k++] = R[j++];
+    }
+    while (i &lt; n1) arr[k++] = L[i++];
+    while (j &lt; n2) arr[k++] = R[j++];
+    delete[] L; delete[] R;
+}
+
+void sortByUsername(int* arr, int size) {
+    for (int i = 1; i &lt; size; i++) {
+        int key = arr[i], j = i - 1;
+        while (j &gt;= 0 &amp;&amp; borrowers[arr[j]].username &gt; borrowers[key].username) {
+            arr[j + 1] = arr[j]; j--;
+        }
+        arr[j + 1] = key;
+    }
+}
+
+int binarySearch(int* arr, int size, string target) {
+    int lo = 0, hi = size - 1;
+    while (lo &lt;= hi) {
+        int mid = (lo + hi) / 2;
+        if (borrowers[arr[mid]].username == target) return arr[mid];
+        else if (borrowers[arr[mid]].username &lt; target) lo = mid + 1;
+        else hi = mid - 1;
+    }
+    return -1;
+}
+
+int* getLenderBorrowers(int lenderIdx, int&amp; count) {
+    count = 0;
+    for (int i = 0; i &lt; borrowerCount; i++)
+        if (borrowers[i].lenderIndex == lenderIdx) count++;
+    if (count == 0) return nullptr;
+    int* arr = new int[count];
+    int k = 0;
+    for (int i = 0; i &lt; borrowerCount; i++)
+        if (borrowers[i].lenderIndex == lenderIdx) arr[k++] = i;
+    return arr;
+}
+
+void borrowerActionMenu(int bIdx) {
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(borrowers[bIdx].fullName + &quot;  -  ACTIONS&quot;, 46);
+        printRow(&quot;[1] Add Things (New Borrow Session)&quot;, 46);
+        printRow(&quot;[2] Add Items to Existing Session&quot;,   46);
+        printRow(&quot;[3] Pay Borrowed Things&quot;,             46);
+        printRow(&quot;[4] View Full Details&quot;,               46);
+        printRow(&quot;[0] Back&quot;,                            46);
+        printLine(46);
+
+        int c = inputInt(&quot;  Choice: &quot;);
+        if (c == 0) back = true;
+        else if (c == 1) addBorrowSession(bIdx);
+        else if (c == 2) addThingsToExisting(bIdx);
+        else if (c == 3) payBorrowed(bIdx);
+        else if (c == 4) { displayBorrowerDetails(bIdx); pressEnter(); }
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+}
+
+void seeDueDates(int lenderIdx) {
+    int count = 0;
+    int* arr = getLenderBorrowers(lenderIdx, count);
+    if (!arr || count == 0) {
+        cout &lt;&lt; &quot;  No borrowers found.\n&quot;; pressEnter();
+        if (arr) delete[] arr; return;
+    }
+
+    mergeSortDue(arr, 0, count - 1);
+
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;DUE DATES  (Earliest First - Merge Sorted)&quot;, 66);
+        cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;#&quot;, 4) &lt;&lt; pad(&quot;NAME&quot;, 22)
+             &lt;&lt; pad(&quot;NEAREST DUE&quot;, 16) &lt;&lt; pad(&quot;BALANCE&quot;, 20) &lt;&lt; &quot; |\n&quot;;
+        printLine(66);
+
+        int shown = 0;
+        for (int i = 0; i &lt; count; i++) {
+            if (borrowers[arr[i]].sessionCount == 0) continue;
+            shown++;
+            cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;[&quot; + to_string(i + 1) + &quot;]&quot;, 4)
+                 &lt;&lt; pad(borrowers[arr[i]].fullName, 22)
+                 &lt;&lt; pad(getNearestDue(arr[i]), 16)
+                 &lt;&lt; pad(&quot;P&quot; + dbl(getBorrowerBalance(arr[i])), 20) &lt;&lt; &quot; |\n&quot;;
+        }
+        if (shown == 0) { printRow(&quot;  No active borrowers.&quot;, 66); }
+        printLine(66);
+        cout &lt;&lt; &quot;  [0] Back\n&quot;;
+
+        int choice = inputInt(&quot;  Select borrower: &quot;);
+        if (choice == 0) { back = true; break; }
+        if (choice &lt; 1 || choice &gt; count) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+        displayBorrowerDetails(arr[choice - 1]);
+        pressEnter();
+        back = true;
+    }
+    delete[] arr;
+}
+
+void seeAllBorrowers(int lenderIdx) {
+    int count = 0;
+    int* arr = getLenderBorrowers(lenderIdx, count);
+    if (!arr || count == 0) {
+        cout &lt;&lt; &quot;  No borrowers registered.\n&quot;; pressEnter();
+        if (arr) delete[] arr; return;
+    }
+
+    mergeSortBalance(arr, 0, count - 1);
+
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;ALL BORROWERS  (Biggest Balance First - Merge Sorted)&quot;, 66);
+        cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;#&quot;, 4) &lt;&lt; pad(&quot;ID&quot;, 8) &lt;&lt; pad(&quot;NAME&quot;, 24)
+             &lt;&lt; pad(&quot;BALANCE&quot;, 26) &lt;&lt; &quot; |\n&quot;;
+        printLine(66);
+        for (int i = 0; i &lt; count; i++) {
+            cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;[&quot; + to_string(i + 1) + &quot;]&quot;, 4)
+                 &lt;&lt; pad(borrowers[arr[i]].userID, 8)
+                 &lt;&lt; pad(borrowers[arr[i]].fullName, 24)
+                 &lt;&lt; pad(&quot;P&quot; + dbl(getBorrowerBalance(arr[i])), 26) &lt;&lt; &quot; |\n&quot;;
+        }
+        printLine(66);
+        cout &lt;&lt; &quot;  [0] Back\n&quot;;
+
+        int choice = inputInt(&quot;  Select borrower: &quot;);
+        if (choice == 0) { back = true; break; }
+        if (choice &lt; 1 || choice &gt; count) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+        borrowerActionMenu(arr[choice - 1]);
+        back = true;
+    }
+    delete[] arr;
+}
+
+void searchBorrower(int lenderIdx) {
+    int count = 0;
+    int* arr = getLenderBorrowers(lenderIdx, count);
+    if (!arr || count == 0) {
+        cout &lt;&lt; &quot;  No borrowers found.\n&quot;; pressEnter();
+        if (arr) delete[] arr; return;
+    }
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;SEARCH BORROWER&quot;, 54);
+    printRow(&quot;Search by User ID  (e.g. 00001)&quot;, 54);
+    printRow(&quot;  or by Full Name  (e.g. Juan Dela Cruz)&quot;, 54);
+    printLine(54);
+
+    string target = inputStr(&quot;  Enter User ID or Full Name: &quot;);
+
+    for (int i = 1; i &lt; count; i++) {
+        int key = arr[i], j = i - 1;
+        while (j &gt;= 0 &amp;&amp; borrowers[arr[j]].userID &gt; borrowers[key].userID) {
+            arr[j + 1] = arr[j]; j--;
+        }
+        arr[j + 1] = key;
+    }
+
+    int result = -1;
+
+    int lo = 0, hi = count - 1;
+    while (lo &lt;= hi) {
+        int mid = (lo + hi) / 2;
+        if (borrowers[arr[mid]].userID == target) {
+            result = arr[mid]; break;
+        } else if (borrowers[arr[mid]].userID &lt; target) lo = mid + 1;
+        else hi = mid - 1;
+    }
+
+    if (result == -1) {
+        for (int i = 0; i &lt; count; i++) {
+            if (borrowers[arr[i]].fullName == target) {
+                result = arr[i]; break;
+            }
+        }
+    }
+
+    delete[] arr;
+
+    if (result == -1) {
+        cout &lt;&lt; &quot;\n  Borrower not found.\n&quot;; pressEnter(); return;
+    }
+
+    Borrower&amp; b = borrowers[result];
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;SEARCH RESULT&quot;, 64);
+    printRow(&quot;User ID  : &quot; + b.userID,   64);
+    printRow(&quot;Name     : &quot; + b.fullName, 64);
+    printRow(&quot;Username : &quot; + b.username, 64);
+    printRow(&quot;Contact  : &quot; + b.contact,  64);
+    printLine(64);
+
+    if (b.sessionCount == 0) {
+        printRow(&quot;No borrow sessions yet.&quot;, 64);
+        printLine(64);
+    } else {
+        double grandTotal = 0, grandPaid = 0;
+
+        for (int s = 0; s &lt; b.sessionCount; s++) {
+            BorrowSession&amp; ses = b.sessions[s];
+            cout &lt;&lt; &quot;\n&quot;;
+            printHeader(&quot;BORROW SESSION #&quot; + to_string(s + 1), 64);
+            printRow(&quot;Date Borrowed : &quot; + ses.date,    64);
+            printRow(&quot;Due Date      : &quot; + ses.dueDate, 64);
+            printLine(64);
+
+            cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;  ITEM NAME&quot;, 24)
+                 &lt;&lt; pad(&quot;QTY&quot;, 6)
+                 &lt;&lt; pad(&quot;PRICE&quot;, 14)
+                 &lt;&lt; pad(&quot;SUBTOTAL&quot;, 16) &lt;&lt; &quot; |\n&quot;;
+            printLine(64);
+
+            for (int i = 0; i &lt; ses.itemCount; i++) {
+                double sub = ses.items[i].quantity * ses.items[i].price;
+                cout &lt;&lt; &quot;  | &quot; &lt;&lt; pad(&quot;  &quot; + ses.items[i].name, 24)
+                     &lt;&lt; pad(to_string(ses.items[i].quantity), 6)
+                     &lt;&lt; pad(&quot;P&quot; + dbl(ses.items[i].price), 14)
+                     &lt;&lt; pad(&quot;P&quot; + dbl(sub), 16) &lt;&lt; &quot; |\n&quot;;
+            }
+            printLine(64);
+
+            double bal = ses.total - ses.paid;
+            printRow(&quot;Session Total  : P&quot; + dbl(ses.total), 64);
+            printRow(&quot;Amount Paid    : P&quot; + dbl(ses.paid),  64);
+            printRow(&quot;Remaining Bal  : P&quot; + dbl(bal),       64);
+            printLine(64);
+
+            grandTotal += ses.total;
+            grandPaid  += ses.paid;
+        }
+
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;GRAND SUMMARY&quot;, 64);
+        printRow(&quot;Total Borrowed : P&quot; + dbl(grandTotal),              64);
+        printRow(&quot;Total Paid     : P&quot; + dbl(grandPaid),               64);
+        printRow(&quot;BALANCE OWED   : P&quot; + dbl(grandTotal - grandPaid),  64);
+        printLine(64);
+    }
+
+    pressEnter();
+    borrowerActionMenu(result);
+}
+
+void addNewBorrower(int lenderIdx) {
+    if (borrowerCount == borrowerCap) growBorrowers();
+
+    Borrower&amp; b = borrowers[borrowerCount];
+    initBorrower(b);
+    b.lenderIndex = lenderIdx;
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;REGISTER NEW BORROWER&quot;, 54);
+
+    while (true) {
+        string uid = formatID(borrowerCount + 1);
+        cout &lt;&lt; &quot;  Auto User ID: &quot; &lt;&lt; uid &lt;&lt; &quot;\n&quot;;
+        cout &lt;&lt; &quot;  Use this ID? (1=Yes / 0=Enter custom): &quot;;
+        int opt = inputInt(&quot;&quot;);
+        if (opt == 1) { b.userID = uid; break; }
+        else if (opt == 0) {
+            string cid = inputStr(&quot;  Enter custom ID (e.g. 00010): &quot;);
+            if (userIDExists(cid)) {
+                cout &lt;&lt; &quot;  User ID already exists!\n&quot;; continue;
+            }
+            b.userID = cid; break;
+        }
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+
+    b.fullName = inputStr(&quot;  Full Name   : &quot;);
+    b.contact  = inputStr(&quot;  Contact     : &quot;);
+
+    while (true) {
+        b.username = inputStr(&quot;  Username    : &quot;);
+        if (usernameExists(b.username)) {
+            cout &lt;&lt; &quot;  Username already taken! Try another.\n&quot;;
+        } else break;
+    }
+
+    while (true) {
+        string p1 = inputStr(&quot;  Password    : &quot;);
+        string p2 = inputStr(&quot;  Confirm Pass: &quot;);
+        if (p1 != p2) {
+            cout &lt;&lt; &quot;  Passwords do not match! Try again.\n&quot;; continue;
+        }
+        b.passHash = hashPass(p1, b.username);
+        break;
+    }
+
+    borrowerCount++;
+
+    cout &lt;&lt; &quot;\n&quot;;
+    printHeader(&quot;BORROWER ACCOUNT CREATED&quot;, 54);
+    printRow(&quot;User ID  : &quot; + b.userID, 54);
+    printRow(&quot;Username : &quot; + b.username, 54);
+    printRow(&quot;Name     : &quot; + b.fullName, 54);
+    printLine(54);
+
+    cout &lt;&lt; &quot;  Add first borrow session now? (1=Yes / 0=No): &quot;;
+    int opt = inputInt(&quot;&quot;);
+    if (opt == 1) addBorrowSession(borrowerCount - 1);
+    else pressEnter();
+}
+
+void lenderDashboard(int idx) {
+    bool on = true;
+    while (on) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;LENDER DASHBOARD  -  &quot; + lenders[idx].storeName, 54);
+        printRow(&quot;Owner : &quot; + lenders[idx].fullName, 54);
+        printLine(54);
+        printRow(&quot;[1] Add New Borrower&quot;,  54);
+        printRow(&quot;[2] See Due Dates&quot;,     54);
+        printRow(&quot;[3] See All Borrowers&quot;, 54);
+        printRow(&quot;[4] Search Borrower&quot;,   54);
+        printRow(&quot;[0] Logout&quot;,            54);
+        printLine(54);
+
+        int c = inputInt(&quot;  Choice: &quot;);
+        if (c == 0) { on = false; cout &lt;&lt; &quot;  Logged out successfully.\n&quot;; pressEnter(); }
+        else if (c == 1) addNewBorrower(idx);
+        else if (c == 2) seeDueDates(idx);
+        else if (c == 3) seeAllBorrowers(idx);
+        else if (c == 4) searchBorrower(idx);
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+}
+
+void borrowerDashboard(int bIdx) {
+    displayBorrowerDetails(bIdx);
+    pressEnter();
+}
+
+void lenderLogin() {
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;LENDER LOGIN&quot;, 44);
+        printRow(&quot;Press [0] to Cancel&quot;, 44);
+        printLine(44);
+
+        cout &lt;&lt; &quot;  Username: &quot;;
+        string u; getline(cin, u);
+        if (u == &quot;0&quot;) { back = true; break; }
+        if (u == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        cout &lt;&lt; &quot;  Password: &quot;;
+        string p; getline(cin, p);
+        if (p == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        string hashed = hashPass(p, u);
+        bool found = false;
+        for (int i = 0; i &lt; lenderCount; i++) {
+            if (lenders[i].username == u &amp;&amp; lenders[i].passHash == hashed) {
+                cout &lt;&lt; &quot;  Welcome, &quot; &lt;&lt; lenders[i].fullName &lt;&lt; &quot;!\n&quot;;
+                pressEnter();
+                lenderDashboard(i);
+                found = true;
+                back = true;
+                break;
+            }
+        }
+        if (!found &amp;&amp; !back) {
+            cout &lt;&lt; &quot;  Invalid username or password.\n&quot;;
+        }
+    }
+}
+
+void lenderRegister() {
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;LENDER REGISTRATION&quot;, 54);
+        printRow(&quot;Press [0] to Cancel&quot;, 54);
+        printLine(54);
+
+        cout &lt;&lt; &quot;  Full Name: &quot;;
+        string fn; getline(cin, fn);
+        if (fn == &quot;0&quot;) { back = true; break; }
+        if (fn == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        cout &lt;&lt; &quot;  Store Name: &quot;;
+        string sn; getline(cin, sn);
+        if (sn == &quot;0&quot;) { back = true; break; }
+        if (sn == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        cout &lt;&lt; &quot;  Contact: &quot;;
+        string ct; getline(cin, ct);
+        if (ct == &quot;0&quot;) { back = true; break; }
+        if (ct == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        string uname = &quot;&quot;;
+        while (true) {
+            cout &lt;&lt; &quot;  Username: &quot;;
+            getline(cin, uname);
+            if (uname == &quot;0&quot;) { back = true; break; }
+            if (uname == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+            if (usernameExists(uname)) {
+                cout &lt;&lt; &quot;  Username already taken! Try another.\n&quot;; continue;
+            }
+            break;
+        }
+        if (back) break;
+
+        string passHash = &quot;&quot;;
+        while (true) {
+            cout &lt;&lt; &quot;  Password: &quot;;
+            string p1; getline(cin, p1);
+            if (p1 == &quot;0&quot;) { back = true; break; }
+            if (p1 == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+            cout &lt;&lt; &quot;  Confirm    : &quot;;
+            string p2; getline(cin, p2);
+            if (p2 == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+            if (p1 != p2) { cout &lt;&lt; &quot;  Passwords do not match!\n&quot;; continue; }
+            passHash = hashPass(p1, uname);
+            break;
+        }
+        if (back) break;
+
+        if (lenderCount == lenderCap) growLenders();
+        lenders[lenderCount].fullName  = fn;
+        lenders[lenderCount].storeName = sn;
+        lenders[lenderCount].contact   = ct;
+        lenders[lenderCount].username  = uname;
+        lenders[lenderCount].passHash  = passHash;
+        lenderCount++;
+
+        cout &lt;&lt; &quot;\n  Registration successful! You may now log in.\n&quot;;
+        pressEnter();
+        back = true;
+    }
+}
+
+void borrowerLogin() {
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;BORROWER LOGIN&quot;, 44);
+        printRow(&quot;Press [0] to Cancel&quot;, 44);
+        printLine(44);
+
+        cout &lt;&lt; &quot;  User ID: &quot;;
+        string uid; getline(cin, uid);
+        if (uid == &quot;0&quot;) { back = true; break; }
+        if (uid == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        cout &lt;&lt; &quot;  Username : &quot;;
+        string u; getline(cin, u);
+        if (u == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        cout &lt;&lt; &quot;  Password : &quot;;
+        string p; getline(cin, p);
+        if (p == &quot;&quot;) { cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;; continue; }
+
+        string hashed = hashPass(p, u);
+        bool found = false;
+        for (int i = 0; i &lt; borrowerCount; i++) {
+            if (borrowers[i].userID   == uid &amp;&amp;
+                borrowers[i].username == u   &amp;&amp;
+                borrowers[i].passHash == hashed) {
+                cout &lt;&lt; &quot;  Welcome, &quot; &lt;&lt; borrowers[i].fullName &lt;&lt; &quot;!\n&quot;;
+                pressEnter();
+                borrowerDashboard(i);
+                found = true;
+                back  = true;
+                break;
+            }
+        }
+        if (!found &amp;&amp; !back) {
+            cout &lt;&lt; &quot;  Invalid User ID, username, or password.\n&quot;;
+        }
+    }
+}
+
+void lenderMenu() {
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;DEBTEASE  -  LENDER PORTAL&quot;, 44);
+        printRow(&quot;[1] Login&quot;,    44);
+        printRow(&quot;[2] Register&quot;, 44);
+        printRow(&quot;[0] Back&quot;,     44);
+        printLine(44);
+
+        int c = inputInt(&quot;  Choice: &quot;);
+        if (c == 0) back = true;
+        else if (c == 1) lenderLogin();
+        else if (c == 2) lenderRegister();
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+}
+
+void borrowerMenu() {
+    bool back = false;
+    while (!back) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;DEBTEASE  -  BORROWER PORTAL&quot;, 44);
+        printRow(&quot;[1] Login&quot;, 44);
+        printRow(&quot;[0] Back&quot;,  44);
+        printLine(44);
+
+        int c = inputInt(&quot;  Choice: &quot;);
+        if (c == 0) back = true;
+        else if (c == 1) borrowerLogin();
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+}
+
+int main() {
+    bool running = true;
+    while (running) {
+        cout &lt;&lt; &quot;\n&quot;;
+        printHeader(&quot;DEBTEASE  -  DEBT MANAGEMENT SYSTEM&quot;, 54);
+        printRow(&quot;  Localized Sari-Sari Store Ledger&quot;, 54);
+        printLine(54);
+        printRow(&quot;[1] Lender   (Store Owner)&quot;, 54);
+        printRow(&quot;[2] Borrower (Customer)&quot;,    54);
+        printRow(&quot;[0] Exit&quot;,                   54);
+        printLine(54);
+
+        int c = inputInt(&quot;  Choice: &quot;);
+        if (c == 0) {
+            running = false;
+            cout &lt;&lt; &quot;\n  Thank you for using DebtEase. Goodbye!\n&quot;;
+        }
+        else if (c == 1) lenderMenu();
+        else if (c == 2) borrowerMenu();
+        else cout &lt;&lt; &quot;  INVALID INPUT!!!\n&quot;;
+    }
+
+    delete[] lenders;
+    delete[] borrowers;
+    return 0;
+}
+</pre>
+
+<script>
+  var open = false;
+  function toggle() {
+    open = !open;
+    document.getElementById('code-box').style.display = open ? 'block' : 'none';
+    document.querySelector('button').textContent = open ? 'Hide C++ Code' : 'View C++ Code';
+  }
+</script>
+
+</body>
+</html>
